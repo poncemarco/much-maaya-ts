@@ -1,41 +1,40 @@
-import { type IDQuantityList, type OutterItem, type NewOrder} from '../types/api';
+import { type IDQuantityList, type OutterItem, type NewOrder } from '../types/api';
 import { SITE_URL } from '../consts';
-import type { OrderResponse } from 'types/orders';
+import type { OrderResponse } from '../types/orders';
 
-export const sendOrder = async (order : NewOrder): Promise<OrderResponse> => {
-    const { user, items: $ticketItems, outterItems:$outterItems, couppon, address } = order;
+const FAILED_ORDER_RESPONSE: OrderResponse = {
+    success: false,
+    id: null,
+    discount: null,
+};
+
+export const sendOrder = async (order: NewOrder): Promise<OrderResponse> => {
+    const { user, items, outterItems, couppon, address } = order;
     const url = `${SITE_URL}/api/v1/orders/`;
-    let ticket : IDQuantityList[]
-        ticket = Object.values($ticketItems).map((ticketItem) => {
-            const item: IDQuantityList = {
-                id: ticketItem.id,
-                quantity: ticketItem.quantity,
-            };
-            return item;
-        });
-        let outterItems : OutterItem[];
-        outterItems = Object.values($outterItems).map((outterItem) => {
-            const item: OutterItem = {
-                name: outterItem.name,
-                quantityDescription: outterItem.quantityDescription,
-                description: outterItem.description,
-            };
-            return item;
-        }
-        );
 
-        const data: NewOrder = {
-            items: ticket,
-            outterItems: outterItems,
-            phone: user.phone,
-            name: user.name,
-            email: user.email,
-            user: user,
-            couppon: couppon,
-            address: address,
-        };
-    
-        
+    const ticket: IDQuantityList[] = items.map((ticketItem) => ({
+        id: ticketItem.id,
+        quantity: ticketItem.quantity,
+    }));
+
+    const sanitizedOutterItems: OutterItem[] = outterItems.map((outterItem) => ({
+        name: outterItem.name,
+        quantityDescription: outterItem.quantityDescription,
+        description: outterItem.description,
+    }));
+
+    const data: NewOrder = {
+        items: ticket,
+        outterItems: sanitizedOutterItems,
+        phone: user.phone,
+        name: user.name,
+        email: user.email,
+        user,
+        couppon,
+        address,
+    };
+
+    try {
         const res = await fetch(url, {
             method: 'POST',
             headers: {
@@ -45,19 +44,22 @@ export const sendOrder = async (order : NewOrder): Promise<OrderResponse> => {
         });
 
         if (!res.ok) {
-            return {
-                success: false,
-                id: null,
-                discount: null,
-            }
+            return FAILED_ORDER_RESPONSE;
         }
 
-        const response = await res.json();
-        const orderResponse: OrderResponse = {
+        const payload: unknown = await res.json();
+        if (typeof payload !== 'object' || payload === null) {
+            return FAILED_ORDER_RESPONSE;
+        }
+
+        const parsed = payload as { id?: number | null; discount?: number | null };
+        return {
             success: true,
-            id: response.id,
-            discount: response.discount,
+            id: parsed.id ?? null,
+            discount: parsed.discount ?? null,
         };
-        return orderResponse;
-        
-    };
+    } catch (error) {
+        console.error('Error sending order:', error);
+        return FAILED_ORDER_RESPONSE;
+    }
+};
