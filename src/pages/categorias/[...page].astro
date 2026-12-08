@@ -1,4 +1,5 @@
 ---
+import type { GetStaticPaths, Page } from "astro"
 import { fetchCategories } from "../../services/items"
 import Layout from "../../layouts/Layout.astro"
 import CardCategory from "../../components/CardCategory.astro"
@@ -6,14 +7,18 @@ import SectionTitle from "../../components/SectionTitle.astro"
 import Pagination from "../../components/Pagination.astro"
 import type { Categories } from "../../types/categories"
 
-export async function getStaticPaths({ paginate }: { paginate: any}) {
+interface Props {
+    page: Page<Categories>
+}
+
+export const getStaticPaths: GetStaticPaths = async ({ paginate }) => {
     const categories = await fetchCategories()
     return paginate(categories, { pageSize: 6 })
 }
 const { page } = Astro.props
-const { data  , url, currentPage, total, size } = page
-let categories : any
-categories = data
+const { data, url, currentPage, total, size } = page
+const categories = data
+const totalPages = Math.ceil(total / size)
 const { prev, next } = url
 ---
 
@@ -24,9 +29,8 @@ const { prev, next } = url
 	/>
     <div class="max-w-screen-2xl">
         <div class="grid gap-8 sm:grid-cols-2 lg:grid-cols-3">
-            {categories.map(({id, name, number_of_items, image}:  Categories) => (
+            {categories.map(({ name, number_of_items, image }) => (
                 <CardCategory 
-                    id={id}
                     name={name}
                     numberOfItems={number_of_items}
                     image={image}
@@ -39,9 +43,9 @@ const { prev, next } = url
             firstPage={prev ? '/categorias' : null}
             previousPage={prev ? prev : null}
             nextPage={next ? next : null}
-            lastPage={next ? `/categorias/${Math.round(total / size)}` : null}
+            lastPage={next ? `/categorias/${totalPages}` : null}
             currentPage={currentPage}
-            totalPages={Math.round(total / size) }
+            totalPages={totalPages}
             />
         </div>
     </div>

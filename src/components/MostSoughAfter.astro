@@ -25,9 +25,9 @@ const categories = orderCategories.slice(0, 6)
        </div>
        <div class="flow-root">
             <ul role="list" class="divide-y divide-gray-200 dark:divide-gray-700">
-                {categories.map(({id, name, number_of_items}: Categories) => (
-                    <a href={`/categorias/${name.toLocaleLowerCase()}/1`}>
-                        <li class="py-3 sm:py-4">
+                {categories.map(({ name, number_of_items }: Categories) => (
+                    <li class="py-3 sm:py-4">
+                        <a href={`/categorias/${name.toLocaleLowerCase()}/1`} class="block">
                             <div class="flex items-center">
                                 
                                 <div class="flex-1 min-w-0 ms-4">
@@ -42,8 +42,8 @@ const categories = orderCategories.slice(0, 6)
                                     {number_of_items}
                                 </div>
                             </div>
-                        </li>
-                    </a>
+                        </a>
+                    </li>
                 ))}
             </ul>
        </div>

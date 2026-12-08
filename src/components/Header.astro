@@ -7,7 +7,7 @@
         <slot name="theme-button"></slot>
       </div>
     <div class=" mx-4">   
-      <label for="default-search" class="mb-2 text-sm font-medium text-gray-900 sr-only dark:text-white">Búsqueda</label>
+      <label for="search" class="mb-2 text-sm font-medium text-gray-900 sr-only dark:text-white">Búsqueda</label>
       <div class="relative">
           <div class="absolute inset-y-0 start-0 flex items-center ps-3 pointer-events-none">
               <svg class="w-4 h-4 text-gray-500 dark:text-gray-400" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 20 20">
@@ -38,15 +38,15 @@
   import Fuse from 'fuse.js';
 
   document.addEventListener('astro:page-load', () => {
-  //variables 
-    let SEARCH_DATA: string[];
-    let SEARCH_CATEGORY_DATA: string[];
-    let FUSE_INSTANCE: Fuse<string>; 
-    let FUSE_CATEGORY_INSTANCE: Fuse<string>; 
-    let FUSE_OPTIONS = {
+    //variables
+    let SEARCH_DATA: any[];
+    let SEARCH_CATEGORY_DATA: any[];
+    let FUSE_INSTANCE: Fuse<any>;
+    let FUSE_CATEGORY_INSTANCE: Fuse<any>;
+    const FUSE_OPTIONS = {
         includeScore: true,
-        shouldSort: true, 
-        keys: [ 
+        shouldSort: true,
+        keys: [
             {
                 name: 'name',
                 weight: 0.7,
@@ -61,10 +61,10 @@
             }],
         threshold: 0.5,
     };
-    let FUSE_CATEGORY_OPTIONS = {
+    const FUSE_CATEGORY_OPTIONS = {
         includeScore: true,
-        shouldSort: true, 
-        keys: [ 
+        shouldSort: true,
+        keys: [
             {
                 name: 'name',
                 weight: 0.5,
@@ -72,7 +72,7 @@
         threshold: 0.5,
     };
     const SPINNER = `
-                    <div class="flex item-center">
+                    <div class="flex items-center">
                       <svg xmlns="http://www.w3.org/2000/svg" class="text-gray-900 icon icon-tabler icon-tabler-loader-2 dark:text-white" width="24" height="24" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" fill="none" stroke-linecap="round" stroke-linejoin="round" id="spinner">
                         <path stroke="none" d="M0 0h24v24H0z" fill="none" />
                         <path d="M12 3a9 9 0 1 0 9 9" />
@@ -88,25 +88,22 @@
                                     transform: rotate(360deg);
                                 }
                             }
+                        </style>
                     </svg>
                     <p class="text-gray-900 dark:text-white icon-tabler-loader-2 ml-2">Buscando...</p>
                     </div>
-                    
                     `;
 
     //selectors
-    const search = document.querySelector('#search') as HTMLInputElement;
-    const searchReadout = document.querySelector('#searchReadout') as HTMLInputElement;
-    const resultsList = document.querySelector('#searchResults') as HTMLElement; 
+    const search = document.querySelector('#search') as HTMLInputElement | null;
+    const searchReadout = document.querySelector('#searchReadout') as HTMLElement | null;
+    const resultsList = document.querySelector('#searchResults') as HTMLElement | null;
+    if (!search || !searchReadout || !resultsList) return;
 
-
-    // init 
+    // init
     const storedSearch = localStorage.getItem('search');
     search.placeholder = (storedSearch !== null && storedSearch !== '') ? storedSearch : 'Busca por producto, categoría o marca';
-    if (search.placeholder === '') {
-        search.placeholder = 'Busca por producto, categoria o marca';
-    }
-    searchReadout.textContent = localStorage.getItem('search') ? `Resultados de búsqueda para: ${localStorage.getItem('search')}` : '';
+    searchReadout.textContent = storedSearch ? `Resultados de búsqueda para: ${storedSearch}` : '';
     //functions
 
     function updateSearchPageURL(search: string) {
@@ -120,11 +117,12 @@
             const { name, unit, slug, image, price } = r.item;
             const { image_path } = image;
             const { thumbnail } = image_path;
+            const safeAlt = String(name).replace(/"/g, '&quot;');
             return `<li class="pb-3 sm:pb-4">
                         <a href="/catalogo/${slug}">
                           <div class="flex items-center space-x-4 rtl:space-x-reverse">
                             <div class="flex-shrink-0">
-                                <img class="w-8 h-8 rounded-full" src="${ thumbnail}" alt="Neil image">
+                                <img class="w-8 h-8 rounded-full" src="${thumbnail}" alt="${safeAlt}">
                             </div>
                             <div class="flex-1 min-w-0">
                                 <p class="text-sm font-medium text-gray-900 truncate dark:text-white">
@@ -145,7 +143,6 @@
 
         const categoryList = results.categories.map((category) => {
             const { name, number_of_items } = category.item;
-            // Aquí puedes definir cómo deseas representar cada categoría
             return `<li class="pb-3 sm:pb-4">
                         <a href="/categorias/${name.toLowerCase()}/1">
                           <div class="flex items-center space-x-4 rtl:space-x-reverse">
@@ -153,7 +150,6 @@
                                 <p class="text-md font-medium text-gray-900 truncate dark:text-white">
                                   ${name}
                                 </p>
-                               
                             </div>
                             <div class="inline-flex items-center text-base font-semibold text-gray-900 dark:text-white">
                                 ${number_of_items} <br/>
@@ -168,8 +164,9 @@
         return categoryList + searchItems;
     }
 
-    async function fetchSearchResults(search : string) {
-    if (search.length === 0) {
+    async function fetchSearchResults(searchTerm: string) {
+    if (!resultsList || !searchReadout) return;
+    if (searchTerm.length === 0) {
       resultsList.innerHTML = "";
       searchReadout.innerHTML = "";
       return;
@@ -182,7 +179,6 @@
           throw new Error("Something went wrong…please try again");
         }
         const data = await res.json();
-        console.log(data);
         SEARCH_DATA = data.items;
         SEARCH_CATEGORY_DATA = data.categories;
       } catch (e) {
@@ -194,56 +190,54 @@
       FUSE_CATEGORY_INSTANCE = new Fuse(SEARCH_CATEGORY_DATA, FUSE_CATEGORY_OPTIONS);
     }
     if (!FUSE_INSTANCE) return;
-    const searchResult = FUSE_INSTANCE.search(search);
-    const categoryResult = FUSE_CATEGORY_INSTANCE.search(search);
+    const searchResult = FUSE_INSTANCE.search(searchTerm);
+    const categoryResult = FUSE_CATEGORY_INSTANCE.search(searchTerm);
     const results = {
       items: searchResult,
       categories: categoryResult
-    }
+    };
     resultsList.innerHTML =
       searchResult.length > 0
         ? generateSearchList(results)
         : "No results found…";
   }
 
-    function updateDocumentTitle(search: HTMLInputElement) {
-        document.title = search ? `Resultados de búsqueda para: ${search}` : 'Búsqueda de productos';
-    } 
-
-    function updateSearchReadout(search : URLSearchParams) {
-        searchReadout.textContent = search
-        ? `Resultados de búsqueda para: ${search}`
-        : 'Busca productos';
-
+    function updateDocumentTitle(searchTerm: string) {
+        document.title = searchTerm ? `Resultados de búsqueda para: ${searchTerm}` : 'Búsqueda de productos';
     }
-    
-    function setLocalSearchData(search: string) {
+
+    function updateSearchReadout(searchTerm: string) {
+        if (!searchReadout) return;
+        searchReadout.textContent = searchTerm
+        ? `Resultados de búsqueda para: ${searchTerm}`
+        : 'Busca productos';
+    }
+
+    function setLocalSearchData(searchTerm: string) {
         const actualLocalSearch = localStorage.getItem('search');
-        if (actualLocalSearch !== search) {
-            localStorage.setItem('search', search);
+        if (actualLocalSearch !== searchTerm) {
+            localStorage.setItem('search', searchTerm);
             return true;
         }
         return false;
     }
 
-
-
     //listeners
 
     window.addEventListener("DOMContentLoaded", () => {
-        const urlParams = DOMPurify.sanitize (
-            new URLSearchParams(window.location.search).get('q')
-            );
+        const urlParams = DOMPurify.sanitize(
+            new URLSearchParams(window.location.search).get('q') ?? ''
+        );
         updateDocumentTitle(urlParams);
         updateSearchReadout(urlParams);
-        search.value = urlParams ?? '';
+        search.value = urlParams;
     });
 
     search.addEventListener("focus", () => {
         const actualLocalSearch = localStorage.getItem('search');
         if (actualLocalSearch) {
             search.value = actualLocalSearch;
-            const searchTerm = DOMPurify.sanitize(search.value);;
+            const searchTerm = DOMPurify.sanitize(search.value);
             updateDocumentTitle(searchTerm);
             updateSearchReadout(searchTerm);
             fetchSearchResults(searchTerm);
@@ -266,7 +260,6 @@
         fetchSearchResults(searchTerm);
         updateSearchPageURL(searchTerm);
         search.placeholder = (storedSearch !== null && storedSearch !== '') ? storedSearch : 'Busca por producto, categoría o marca';
-        
     });
   });
 </script>

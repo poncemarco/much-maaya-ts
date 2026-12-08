@@ -1,24 +1,29 @@
 ---
+import type { GetStaticPaths, Page } from 'astro'
 import Layout from '../../layouts/Layout.astro'
 import { fetchItems } from '../../services/items'
 import CardCatalog from '../../components/CardCatalog'
 import Pagination  from '../../components/Pagination.astro'
 import SectionTitle from '../../components/SectionTitle.astro'
-import { type ImagePath } from '../../types/api'
+import type { Datum } from '../../types/api'
 
-
-export async function getStaticPaths({ paginate }: { paginate: any }) {
-    const items = await fetchItems()
-    return paginate(items, { pageSize: 12})
+interface Props {
+	page: Page<Datum>
 }
-let items : any
+
+export const getStaticPaths: GetStaticPaths = async ({ paginate }) => {
+    const items = await fetchItems()
+    return paginate(items, { pageSize: 12 })
+}
+
 const { page } = Astro.props
-const { data , url, currentPage, total, size } = page
+const { data, url, currentPage, total, size } = page
 if (!data) {
 	throw new Error('No items found')
 }
 
-items = data
+const items = data
+const totalPages = Math.ceil(total / size)
 const { prev, next } = url
 ---
 
@@ -34,7 +39,7 @@ const { prev, next } = url
 	</div>
 	
 	<div class="grid gap-8 sm:grid-cols-2 lg:grid-cols-3">
-		{items.map(({id, name, price, image, category, unit}: {id:string, name: string, price: number, image: ImagePath, category: string, unit: string}) => (
+		{items.map(({ id, name, price, image, category, unit }) => (
 			<CardCatalog 
 				client:visible
 				id={id}
@@ -46,14 +51,14 @@ const { prev, next } = url
 			/>
 		))}
 	</div>
-	<div class="mt-12 grid place-content-center dark:text-gray-200"> <!-- Cambiado a 5 columnas -->
+	<div class="mt-12 grid place-content-center dark:text-gray-200">
         <Pagination
           firstPage={prev ? '/catalogo' : null}
           previousPage={prev ? prev : null}
           nextPage={next ? next : null}
-          lastPage={next ? `/catalogo/${Math.round(total / size)}` : null}
+          lastPage={next ? `/catalogo/${totalPages}` : null}
           currentPage={currentPage}
-          totalPages={Math.round(total / size)}
+          totalPages={totalPages}
         />
       </div>
 </Layout>
